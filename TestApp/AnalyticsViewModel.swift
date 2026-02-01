@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import SwiftAnalytics
+import Axyle
 
 class AnalyticsViewModel: ObservableObject {
     @Published var isInitialized = false

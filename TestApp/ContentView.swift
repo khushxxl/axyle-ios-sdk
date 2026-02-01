@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import SwiftAnalytics
+import Axyle
 
 struct ContentView: View {
     @EnvironmentObject var viewModel: AnalyticsViewModel

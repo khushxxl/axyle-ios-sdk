@@ -69,7 +69,8 @@ private func sanitizeValue(_ value: Any) -> Any? {
     case is NSNull:
         return NSNull()
     default:
-        // Convert unknown types to string representation
+        // For complex objects, convert to string representation
+        // Arrays and dictionaries are already handled above
         return String(describing: value)
     }
 }

@@ -187,28 +187,31 @@ public class FlowTracker {
     /// Track flow completion
     public func trackFlowCompleted(properties: EventProperties = [:]) async {
         let completionTime = Int64(Date().timeIntervalSince1970 * 1000)
-        
+
         var completionProps: EventProperties = [
             "flow_id": flowId,
             "flow_type": flowType,
             "total_steps": totalSteps,
             "completed_at": completionTime
         ]
-        
+
         // Merge with additional properties
         for (key, value) in properties {
             completionProps[key] = value
         }
-        
+
         logger.log("🎉 Flow Completed: \(flowId)")
         await Axyle.shared.track("Flow Completed", properties: completionProps)
+
+        // Clear tracking state to prevent memory leak
+        resetTracking()
     }
     
     /// Track flow abandonment
     public func trackFlowAbandoned(currentStep: Int, stepName: String? = nil, properties: EventProperties = [:]) async {
         let abandonTime = Int64(Date().timeIntervalSince1970 * 1000)
         let progressPercentage = Int(round(Double(currentStep) / Double(totalSteps) * 100))
-        
+
         var abandonProps: EventProperties = [
             "flow_id": flowId,
             "flow_type": flowType,
@@ -218,14 +221,25 @@ public class FlowTracker {
             "progress_percentage": progressPercentage,
             "abandoned_at": abandonTime
         ]
-        
+
         // Merge with additional properties
         for (key, value) in properties {
             abandonProps[key] = value
         }
-        
+
         logger.log("❌ Flow Abandoned: \(flowId) at step \(currentStep)")
         await Axyle.shared.track("Flow Abandoned", properties: abandonProps)
+
+        // Clear tracking state to prevent memory leak
+        resetTracking()
+    }
+
+    /// Reset tracking state (clears tracked steps and start times)
+    /// This prevents memory leaks in long-running apps
+    public func resetTracking() {
+        trackedSteps.removeAll()
+        stepStartTimes.removeAll()
+        flowStartTime = nil
     }
 }
 

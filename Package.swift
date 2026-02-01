@@ -15,6 +15,9 @@ let package = Package(
         .library(
             name: "Axyle",
             targets: ["Axyle"]),
+        .library(
+            name: "SwiftAnalytics",
+            targets: ["Axyle"]),
     ],
     dependencies: [],
     targets: [

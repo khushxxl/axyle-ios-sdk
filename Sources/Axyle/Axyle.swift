@@ -10,6 +10,9 @@ import Foundation
 import UIKit
 #endif
 
+/// Alias for Xcode projects that add the package as "SwiftAnalytics"
+public typealias SwiftAnalytics = Axyle
+
 /// Main Axyle SDK class
 public class Axyle {
     private var config: AxyleConfig
@@ -17,6 +20,7 @@ public class Axyle {
     private var sessionManager: SessionManager?
     private var transport: Transport?
     private var queue: EventQueue?
+    private var sessionAnalytics: SessionAnalytics?
     private var anonymousId: String = ""
     private var userId: String?
     private var isInitialized = false
@@ -77,6 +81,15 @@ public class Axyle {
             logger: logger,
             callbacks: (
                 onSessionStart: { [weak self] sessionId in
+                    let startTime = Int64(Date().timeIntervalSince1970 * 1000)
+
+                    // Initialize or reset session analytics
+                    if let analytics = self?.sessionAnalytics {
+                        analytics.resetSession(startTime)
+                    } else {
+                        self?.sessionAnalytics = SessionAnalytics(sessionStartTime: startTime)
+                    }
+
                     Task { [weak self] in
                         await self?.trackAutoEvent(AutoTrackedEvents.sessionStarted, properties: ["sessionId": sessionId])
                     }
@@ -92,7 +105,11 @@ public class Axyle {
             )
         )
         sessionManager?.initialize()
-        
+
+        // Initialize session analytics
+        let sessionStartTime = Int64(Date().timeIntervalSince1970 * 1000)
+        sessionAnalytics = SessionAnalytics(sessionStartTime: sessionStartTime)
+
         // Initialize transport and queue if API key is provided
         if !config.apiKey.isEmpty {
             transport = Transport(
@@ -155,16 +172,14 @@ public class Axyle {
         guard let event = await createEvent(name: eventName, properties: properties) else {
             return
         }
-        
+
+        // Add event to session analytics for local tracking
+        sessionAnalytics?.addEvent(event)
+
         // Queue event for sending to API (if queue is initialized)
+        // Events are batched and sent via periodic timer for better performance
         if let queue = queue {
             queue.enqueue(event)
-            
-            // Send events immediately for production use
-            // This ensures events are sent right away without requiring manual flush
-            Task {
-                await queue.flush()
-            }
         }
     }
     
@@ -273,7 +288,28 @@ public class Axyle {
     public func clearQueue() {
         queue?.clear()
     }
-    
+
+    // MARK: - Session Analytics
+
+    /// Get current session statistics
+    /// Returns real-time analytics for the current session including event counts and duration
+    public func getSessionStats() -> SessionAnalyticsStats? {
+        return sessionAnalytics?.getStats()
+    }
+
+    /// Get all events tracked in the current session
+    /// Useful for debugging and showing analytics dashboards
+    public func getSessionEvents() -> [AnalyticsEvent] {
+        return sessionAnalytics?.getEvents() ?? []
+    }
+
+    /// Get events filtered by event type/name
+    /// - Parameter eventName: The event name to filter by (e.g., "Button Clicked")
+    /// - Returns: Array of events matching the specified name
+    public func getEventsByType(_ eventName: String) -> [AnalyticsEvent] {
+        return sessionAnalytics?.getEventsByType(eventName) ?? []
+    }
+
     // MARK: - Private Methods
     
     /// Create an event object
@@ -365,7 +401,11 @@ public class Axyle {
         queue = nil
         transport = nil
         sessionManager = nil
-        
+        sessionAnalytics = nil
+
+        // Clear storage (important for testing)
+        Storage.clearAll()
+
         isInitialized = false
         logger.log("Axyle shut down")
     }

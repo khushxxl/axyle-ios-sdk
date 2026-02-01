@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import SwiftAnalytics
+import Axyle
 
 struct ProfileScreen: View {
     @State private var userId = "user-123"

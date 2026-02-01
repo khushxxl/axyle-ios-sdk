@@ -16,7 +16,7 @@ class EventQueue {
     private let config: QueueConfig
     private let transport: Transport
     private let logger: Logger
-    private var flushTimer: Timer?
+    private var flushTimer: DispatchSourceTimer?
     private var debounceTimer: Timer?
     private var isFlushing = false
     private let flushQueue = DispatchQueue(label: "com.axyle.analytics.flush", qos: .utility)
@@ -122,21 +122,25 @@ class EventQueue {
     
     /// Start periodic flush timer
     private func startFlushTimer() {
-        flushTimer?.invalidate()
-        
-        // Run timer on background queue to avoid blocking main thread
-        flushTimer = Timer.scheduledTimer(withTimeInterval: config.flushInterval, repeats: true) { [weak self] _ in
+        flushTimer?.cancel()
+
+        // Use DispatchSourceTimer on background queue to avoid UI jank
+        let timer = DispatchSource.makeTimerSource(queue: flushQueue)
+        timer.schedule(deadline: .now() + config.flushInterval, repeating: config.flushInterval)
+        timer.setEventHandler { [weak self] in
             Task { [weak self] in
                 await self?.flush()
             }
         }
-        
+        timer.resume()
+        flushTimer = timer
+
         logger.log("Started flush timer with interval: \(config.flushInterval)s")
     }
     
     /// Stop periodic flush timer
     private func stopFlushTimer() {
-        flushTimer?.invalidate()
+        flushTimer?.cancel()
         flushTimer = nil
         debounceTimer?.invalidate()
         debounceTimer = nil

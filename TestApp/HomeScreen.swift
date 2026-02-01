@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import SwiftAnalytics
+import Axyle
 
 struct HomeScreen: View {
     var body: some View {

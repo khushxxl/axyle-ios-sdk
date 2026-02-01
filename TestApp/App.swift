@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import SwiftAnalytics
+import Axyle
 
 @main
 struct SwiftAnalyticsTestApp: App {
